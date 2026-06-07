@@ -15,21 +15,18 @@ class ProductRepository implements ProductRepositoryInterface
         return Product::findOrFail($id);
     }
 
-    public function decrementStock(int $productId, int $qty): bool
+    public function decrementStock(int $productId, int $quantity): bool
     {
-        // Single atomic UPDATE: checks and decrements in one statement.
-        // No read-then-write gap means no overselling under concurrent requests.
-        $affected = Product::where('id', $productId)
-            ->where('stock', '>=', $qty)
-            ->decrement('stock', $qty);
-
-        return $affected > 0;
+        // No read-then-write gap — prevents overselling under concurrent requests
+        return Product::where('id', $productId)
+            ->where('stock', '>=', $quantity)
+            ->decrement('stock', $quantity) > 0;
     }
 
     public function getTopSelling(int $limit = 10): Collection
     {
-        // Count at the DB level — never loads all orders into memory.
         return Order::select('product_id', DB::raw('COUNT(*) as order_count'))
+            ->where('status', 'confirmed')
             ->with('product:id,name,price,sku')
             ->groupBy('product_id')
             ->orderByDesc('order_count')

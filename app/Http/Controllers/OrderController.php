@@ -24,6 +24,7 @@ class OrderController extends Controller
             productId:   $request->integer('product_id'),
             saleEventId: $request->integer('sale_event_id'),
             quantity:    $request->integer('quantity', 1),
+            ipAddress:   $request->ip(),
         );
 
         return response()->json(new OrderResource($order), 201);
@@ -42,9 +43,7 @@ class OrderController extends Controller
     {
         // Cache the query results for 60 seconds.
         // Invalidated by UpdateDashboardCache job when a new order is placed.
-        $orders = Cache::remember('dashboard:orders:page:'.request('page', 1), 60, function () {
-            return $this->orders->paginateDashboard(50);
-        });
+        $orders = Cache::remember('dashboard:orders:page:'.request('page', 1), 60, fn() => $this->orders->paginateDashboard(50));
 
         return OrderResource::collection($orders);
     }

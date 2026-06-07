@@ -25,13 +25,10 @@ class DatabaseSeeder extends Seeder
             ->recycle($users)
             ->create();
 
-        // Attach 1-5 products to each event
-        foreach ($events as $event) {
-            $event->products()->attach(
-                $products->random(rand(1, 5))->pluck('id'),
-                ['sale_price' => rand(50, 500) / 10, 'max_qty_per_user' => 2]
-            );
-        }
+        $events->each(fn($event) => $event->products()->attach(
+            $products->random(rand(1, 5))->pluck('id'),
+            ['sale_price' => rand(50, 500) / 10, 'max_qty_per_user' => 2]
+        ));
 
         $this->command->info('Seeding 100k orders (batched)...');
         $this->seedOrders($users, $products, $events);
@@ -39,7 +36,7 @@ class DatabaseSeeder extends Seeder
         $this->command->info('Done.');
     }
 
-    private function seedOrders($users, $products, $events): void
+    private function seedOrders(\Illuminate\Support\Collection $users, \Illuminate\Support\Collection $products, \Illuminate\Support\Collection $events): void
     {
         // Insert in batches of 1,000 to avoid memory exhaustion
         $batchSize = 1000;
@@ -57,7 +54,7 @@ class DatabaseSeeder extends Seeder
             $count = min($batchSize, $total - $inserted);
 
             for ($i = 0; $i < $count; $i++) {
-                $price    = round(rand(100, 50000) / 100, 2);
+                $price    = bcdiv((string) rand(100, 50000), '100', 2);
                 $quantity = rand(1, 3);
                 $batch[]  = [
                     'user_id'       => $userIds[array_rand($userIds)],
@@ -65,7 +62,7 @@ class DatabaseSeeder extends Seeder
                     'sale_event_id' => $eventIds[array_rand($eventIds)],
                     'quantity'      => $quantity,
                     'unit_price'    => $price,
-                    'total_price'   => round($price * $quantity, 2),
+                    'total_price'   => bcmul($price, (string) $quantity, 2),
                     'status'        => $statuses[array_rand($statuses)],
                     'created_at'    => $now,
                     'updated_at'    => $now,

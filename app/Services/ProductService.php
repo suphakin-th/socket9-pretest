@@ -12,15 +12,11 @@ class ProductService
         private readonly ProductRepositoryInterface $products,
     ) {}
 
-    public function reduceStock(int $productId, int $qty): bool
+    public function reduceStock(int $productId, int $quantity): void
     {
-        $decreased = $this->products->decrementStock($productId, $qty);
-
-        if (!$decreased) {
+        if (!$this->products->decrementStock($productId, $quantity)) {
             throw new InsufficientStockException("Product #{$productId} has insufficient stock.");
         }
-
-        return true;
     }
 
     public function getTopSellingProducts(int $limit = 10): Collection

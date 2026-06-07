@@ -13,9 +13,7 @@ class ProductController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $keyword  = $request->string('q')->trim();
-        $products = Product::when($keyword->isNotEmpty(), function ($query) use ($keyword) {
-                $query->where('name', 'like', '%'.$keyword.'%');
-            })
+        $products = Product::when($keyword->isNotEmpty(), fn($q) => $q->where('name', 'like', '%'.$keyword.'%'))
             ->latest()
             ->paginate(20);
 

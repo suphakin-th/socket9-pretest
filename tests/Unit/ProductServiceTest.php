@@ -20,7 +20,7 @@ class ProductServiceTest extends TestCase
         $this->service    = new ProductService($this->repository);
     }
 
-    public function test_reduce_stock_returns_true_when_stock_is_sufficient(): void
+    public function test_reduce_stock_succeeds_when_stock_is_sufficient(): void
     {
         $this->repository
             ->expects($this->once())
@@ -28,9 +28,9 @@ class ProductServiceTest extends TestCase
             ->with(1, 2)
             ->willReturn(true);
 
-        $result = $this->service->reduceStock(1, 2);
-
-        $this->assertTrue($result);
+        // Expects no exception
+        $this->service->reduceStock(1, 2);
+        $this->expectNotToPerformAssertions();
     }
 
     public function test_reduce_stock_throws_exception_when_stock_is_insufficient(): void
@@ -61,7 +61,7 @@ class ProductServiceTest extends TestCase
                 return $callCount === 1;
             });
 
-        $this->assertTrue($this->service->reduceStock(1, 8));
+        $this->service->reduceStock(1, 8);
 
         $this->expectException(InsufficientStockException::class);
         $this->service->reduceStock(1, 8);
