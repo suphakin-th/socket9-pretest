@@ -296,6 +296,10 @@ docker compose exec app php artisan test --coverage
 
 ### `reduceStock(int $productId, int $qty): bool`
 
+**[Naming — Abbreviation]**
+
+`$qty` is an abbreviation. Convention: no abbreviations unless universally understood (`id`, `url`). Rename to `$quantity` throughout — parameter, interface, and implementation.
+
 **[Bug — Fatal Error]**
 
 `Product::find()` returns `null` when the product does not exist. The next line accesses `$product->stock` which throws a fatal error on null. Use `findOrFail()` or add an explicit null check.
@@ -311,17 +315,27 @@ Thread A: saves stock = 0
 Thread B: saves stock = 0  <- oversold
 ```
 
-Fix: a single atomic SQL statement that checks and decrements together:
+Fix: one atomic SQL statement that checks and decrements together — no gap between read and write:
 
 ```php
-$affected = Product::where('id', $productId)
-    ->where('stock', '>=', $qty)
-    ->decrement('stock', $qty);
-
-return $affected > 0;
+// ProductRepository::decrementStock
+return Product::where('id', $productId)
+    ->where('stock', '>=', $quantity)
+    ->decrement('stock', $quantity) > 0;
 ```
 
 Zero affected rows means insufficient stock. No transaction needed. No race condition possible.
+
+The calling `ProductService::reduceStock` becomes `void` — the only failure path is throwing `InsufficientStockException`, so a bool return type is misleading:
+
+```php
+public function reduceStock(int $productId, int $quantity): void
+{
+    if (!$this->products->decrementStock($productId, $quantity)) {
+        throw new InsufficientStockException("Product #{$productId} has insufficient stock.");
+    }
+}
+```
 
 ---
 
@@ -333,19 +347,19 @@ Zero affected rows means insufficient stock. No transaction needed. No race cond
 
 ```php
 Order::select('product_id', DB::raw('COUNT(*) as order_count'))
-    ->whereIn('status', ['confirmed'])
+    ->where('status', 'confirmed')
+    ->with('product:id,name,price,sku')
     ->groupBy('product_id')
     ->orderByDesc('order_count')
-    ->limit(10)
-    ->with('product:id,name,price')
+    ->limit($limit)
     ->get();
 ```
 
-One query. Zero PHP memory for order rows.
+One query. Zero PHP memory for order rows. The `->with()` eager-loads product data in a second query instead of the N separate `find()` calls below.
 
 **[Performance — N+1 Query]**
 
-`foreach ($topIds as $id) { Product::find($id); }` fires 10 separate queries. Use `Product::whereIn('id', $topIds)->get()` instead.
+`foreach ($topIds as $id) { Product::find($id); }` fires 10 separate queries for the top 10 IDs. The fix above eliminates this entirely by eager-loading via `->with('product:...')` on the aggregation query itself — no separate product lookup loop needed.
 
 **[Logic — Missing Status Filter]**
 
